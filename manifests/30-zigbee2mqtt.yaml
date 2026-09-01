@@ -1,0 +1,91 @@
+# PHASE 5 - requires a Zigbee USB coordinator plugged into node-1.
+# Do not apply this until you have one.
+#
+# Before applying, run this on node-1:
+#     ls -l /dev/serial/by-id/
+# and replace every CHANGE-ME below with the full by-id path.
+# Never use /dev/ttyACM0 - those numbers are assigned in enumeration order and
+# change across reboots.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: z2m-data
+  namespace: smarthome
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zigbee2mqtt
+  namespace: smarthome
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: zigbee2mqtt
+  template:
+    metadata:
+      labels:
+        app: zigbee2mqtt
+    spec:
+      # Pinned by hardware: the radio is physically in this machine.
+      nodeSelector:
+        radio: zigbee
+      containers:
+        - name: zigbee2mqtt
+          # Pin a version tag once this works. :latest turns an unrelated
+          # reboot into an unplanned upgrade.
+          image: koenkk/zigbee2mqtt:latest
+          securityContext:
+            # Blunt instrument. Reliable way to let a container open a host
+            # serial device, and it removes most container isolation.
+            # A deliberate trade-off, not an oversight.
+            privileged: true
+          env:
+            - name: TZ
+              value: Europe/Amsterdam
+            - name: ZIGBEE2MQTT_CONFIG_MQTT_SERVER
+              value: mqtt://mosquitto.smarthome.svc.cluster.local:1883
+            - name: ZIGBEE2MQTT_CONFIG_SERIAL_PORT
+              value: /dev/serial/by-id/CHANGE-ME
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: udev
+              mountPath: /run/udev
+              readOnly: true
+            - name: radio
+              mountPath: /dev/serial/by-id/CHANGE-ME
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: z2m-data
+        - name: udev
+          hostPath:
+            path: /run/udev
+            type: Directory
+        - name: radio
+          hostPath:
+            path: /dev/serial/by-id/CHANGE-ME
+            type: CharDevice
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zigbee2mqtt
+  namespace: smarthome
+spec:
+  type: LoadBalancer
+  selector:
+    app: zigbee2mqtt
+  ports:
+    - port: 8080
+      targetPort: 8080

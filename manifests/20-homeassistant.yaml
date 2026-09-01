@@ -1,0 +1,52 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hass-config
+  namespace: smarthome
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homeassistant
+  namespace: smarthome
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: homeassistant
+  template:
+    metadata:
+      labels:
+        app: homeassistant
+    spec:
+      nodeSelector:
+        role: always-on
+      # hostNetwork: device auto-discovery uses mDNS and SSDP, which are
+      # multicast and do not cross the pod network boundary.
+      hostNetwork: true
+      # Because of hostNetwork, DNS must be set explicitly. The default would
+      # use the node's resolver, which cannot resolve cluster service names -
+      # Home Assistant would start fine and then never find the broker.
+      dnsPolicy: ClusterFirstWithHostNet
+      containers:
+        - name: homeassistant
+          image: ghcr.io/home-assistant/home-assistant:stable
+          env:
+            - name: TZ
+              value: Europe/Amsterdam
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: hass-config
+# No Service: hostNetwork binds the node port directly.
+# Reachable at http://<node-1-ip>:8123

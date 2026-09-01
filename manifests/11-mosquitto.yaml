@@ -1,0 +1,70 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mosquitto-data
+  namespace: smarthome
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mosquitto
+  namespace: smarthome
+spec:
+  replicas: 1
+  # Recreate, not RollingUpdate: the volume attaches to one node at a time, so
+  # a rolling update deadlocks - the new pod waits for a disk the old pod holds,
+  # and the old pod never exits because the new one never goes ready.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mosquitto
+  template:
+    metadata:
+      labels:
+        app: mosquitto
+    spec:
+      nodeSelector:
+        role: always-on
+      containers:
+        - name: mosquitto
+          image: eclipse-mosquitto:2
+          ports:
+            - containerPort: 1883
+              name: mqtt
+          volumeMounts:
+            # subPath projects one key as one file; without it the whole
+            # /mosquitto/config directory would be replaced by the ConfigMap.
+            - name: config
+              mountPath: /mosquitto/config/mosquitto.conf
+              subPath: mosquitto.conf
+            - name: data
+              mountPath: /mosquitto/data
+      volumes:
+        - name: config
+          configMap:
+            name: mosquitto-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: mosquitto-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mosquitto
+  namespace: smarthome
+spec:
+  # LoadBalancer so devices elsewhere on the LAN can reach the broker.
+  # ClusterIP would only be reachable from inside the cluster.
+  type: LoadBalancer
+  selector:
+    app: mosquitto
+  ports:
+    - port: 1883
+      targetPort: 1883
+      name: mqtt

@@ -1,0 +1,20 @@
+# secrets — never commit these
+secrets/
+*.key
+*.pem
+*-secret.yaml
+kubeconfig
+.env
+
+# backups
+*.tar.gz
+
+# editor
+.vscode/
+.idea/
+*.swp
+
+# operator build artifacts
+operator/bin/
+operator/testbin/
+operator/cover.out

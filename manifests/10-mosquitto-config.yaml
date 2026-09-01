@@ -1,0 +1,16 @@
+# Mosquitto 2.x binds to localhost and rejects anonymous clients unless told
+# otherwise. Without these first two lines the broker looks completely dead.
+# allow_anonymous is acceptable on a trusted home LAN only - add password auth
+# once the full stack works end to end.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mosquitto-config
+  namespace: smarthome
+data:
+  mosquitto.conf: |
+    listener 1883
+    allow_anonymous true
+    persistence true
+    persistence_location /mosquitto/data/
+    log_dest stdout
