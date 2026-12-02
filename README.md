@@ -1,5 +1,7 @@
 # smarthome-k8s
 
+**Read online:** [adam-bouafia.github.io/smarthome-k8s](https://adam-bouafia.github.io/smarthome-k8s/)
+
 A self-hosted home automation system on a two-machine Kubernetes cluster, plus
 a custom Kubernetes operator that manages it as a single resource.
 
